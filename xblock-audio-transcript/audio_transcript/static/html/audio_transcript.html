@@ -1,0 +1,12 @@
+<div class="audio_transcript_block">
+    <audio id="audio_{self.location.html_id}" data-able-player preload="auto">
+        <source src="{self.audio_url}" type="audio/mpeg">
+        
+        <!-- Interactive Transcripts (WebVTT) -->
+        <track kind="captions" src="{self.transcript_en_url}" srclang="en" label="English">
+        <track kind="captions" src="{self.transcript_es_url}" srclang="es" label="Español">
+        
+        <!-- Fallback for unsupported browsers -->
+        Your browser does not support the audio element.
+    </audio>
+</div>
