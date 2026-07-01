@@ -1,12 +1,111 @@
-<div class="audio_transcript_block">
-    <audio id="audio_{self.location.html_id}" data-able-player preload="auto">
-        <source src="{self.audio_url}" type="audio/mpeg">
-        
-        <!-- Interactive Transcripts (WebVTT) -->
-        <track kind="captions" src="{self.transcript_en_url}" srclang="en" label="English">
-        <track kind="captions" src="{self.transcript_es_url}" srclang="es" label="Español">
-        
-        <!-- Fallback for unsupported browsers -->
-        Your browser does not support the audio element.
-    </audio>
+<div class="ai-reader-widget">
+
+    <!-- Header -->
+    <div class="ai-reader-header">
+        <div class="ai-reader-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9-4.03-9-9-9zm-1 14v-4H7l5-8v4h4l-5 8z"/></svg>
+            AI Audiobook Reader
+        </div>
+        <div class="ai-reader-header-actions">
+            <span class="ai-reader-progress-label" id="ai-progress-label">Ready</span>
+            <button class="ai-settings-toggle" id="ai-settings-toggle" title="Voice Settings">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Language Picker -->
+    <div class="ai-lang-row">
+        <label class="ai-lang-label">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95c-.32-1.25-.78-2.45-1.38-3.56 1.84.63 3.37 1.91 4.33 3.56zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56-1.84-.63-3.37-1.9-4.33-3.56zm2.95-8H5.08c.96-1.66 2.49-2.93 4.33-3.56C8.81 5.55 8.35 6.75 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95c-.96 1.65-2.49 2.93-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"/></svg>
+            Translate page:
+        </label>
+        <select class="ai-lang-select" id="ai-lang-select">
+            <option value="en">English (Original)</option>
+            <option value="">— Select Language —</option>
+            <option value="af">Afrikaans</option>
+            <option value="ar">Arabic</option>
+            <option value="zh-CN">Chinese (Simplified)</option>
+            <option value="zh-TW">Chinese (Traditional)</option>
+            <option value="nl">Dutch</option>
+            <option value="fr">French</option>
+            <option value="de">German</option>
+            <option value="hi">Hindi</option>
+            <option value="id">Indonesian</option>
+            <option value="it">Italian</option>
+            <option value="ja">Japanese</option>
+            <option value="ko">Korean</option>
+            <option value="ms">Malay</option>
+            <option value="no">Norwegian</option>
+            <option value="pl">Polish</option>
+            <option value="pt">Portuguese</option>
+            <option value="ru">Russian</option>
+            <option value="es">Spanish</option>
+            <option value="sv">Swedish</option>
+            <option value="tl">Tagalog/Filipino</option>
+            <option value="th">Thai</option>
+            <option value="tr">Turkish</option>
+            <option value="uk">Ukrainian</option>
+            <option value="vi">Vietnamese</option>
+        </select>
+    </div>
+
+    <!-- Hidden Google Translate anchor -->
+    <div id="google_translate_element" style="display:none;"></div>
+
+    <!-- Controls -->
+    <div class="ai-controls-row">
+        <button class="ai-btn ai-btn-play" id="ai-reader-play" title="Read Aloud">
+            <svg id="ai-play-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            <span id="ai-play-label">Read Aloud</span>
+        </button>
+        <button class="ai-btn ai-btn-icon" id="ai-reader-pause" title="Pause">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+        </button>
+        <button class="ai-btn ai-btn-icon" id="ai-reader-stop" title="Stop">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h12v12H6z"/></svg>
+        </button>
+    </div>
+
+    <!-- Settings Panel -->
+    <div class="ai-settings-panel" id="ai-settings-panel">
+        <div class="ai-setting-row">
+            <label class="ai-setting-label">Speed</label>
+            <input type="range" class="ai-slider" id="ai-speed" min="0.5" max="2" step="0.1" value="1">
+            <span class="ai-setting-value" id="ai-speed-val">1.0x</span>
+        </div>
+        <div class="ai-setting-row">
+            <label class="ai-setting-label">Pitch</label>
+            <input type="range" class="ai-slider" id="ai-pitch" min="0.5" max="2" step="0.1" value="1">
+            <span class="ai-setting-value" id="ai-pitch-val">1.0</span>
+        </div>
+        <div class="ai-setting-row">
+            <label class="ai-setting-label">Voice</label>
+            <select class="ai-voice-select" id="ai-voice-select">
+                <option value="">Default</option>
+            </select>
+        </div>
+    </div>
+
 </div>
+
+<!-- Google Translate Script — only on LMS, never in Studio -->
+<script type="text/javascript">
+    (function() {
+        // Don't load Google Translate inside Studio CMS
+        if (window.location.hostname.indexOf('studio') !== -1) return;
+
+        function googleTranslateElementInit() {
+            new google.translate.TranslateElement(
+                {pageLanguage: 'en', autoDisplay: false},
+                'google_translate_element'
+            );
+        }
+        window.googleTranslateElementInit = googleTranslateElementInit;
+
+        var s = document.createElement('script');
+        s.type = 'text/javascript';
+        s.src  = '//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+        document.head.appendChild(s);
+    })();
+</script>
