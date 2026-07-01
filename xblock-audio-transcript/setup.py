@@ -22,8 +22,8 @@ def package_data(pkg, roots):
 setup(
     name='xblock-audio-transcript',
     version='0.1',
-    description='Audio Transcript XBlock with Able Player',   # TODO: write a better description.
-    license='UNKNOWN',          # TODO: choose a license: 'AGPL v3' and 'Apache 2.0' are popular.
+    description='AI Audiobook Reader XBlock — reads course unit content aloud using browser TTS, with paragraph highlighting and page translation support.',
+    license='AGPL v3',
     packages=[
         'audio_transcript',
     ],

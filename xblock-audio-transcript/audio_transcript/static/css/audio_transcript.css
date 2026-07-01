@@ -4,6 +4,7 @@
 
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
 
+/* ── Widget Container ───────────────────────────────────── */
 .ai-reader-widget {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     background: #ffffff;
@@ -16,7 +17,21 @@
     font-size: 13px;
 }
 
-/* --- Header --- */
+/* ── Not-Supported Banner ───────────────────────────────── */
+.ai-not-supported {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    border-radius: 4px;
+    color: #92400e;
+    font-size: 12px;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+}
+
+/* ── Header ─────────────────────────────────────────────── */
 .ai-reader-header {
     display: flex;
     align-items: center;
@@ -79,14 +94,14 @@
     color: #0075b4;
 }
 
-/* --- Controls Row --- */
+/* ── Controls Row ───────────────────────────────────────── */
 .ai-controls-row {
     display: flex;
     align-items: center;
     gap: 8px;
 }
 
-/* --- Language Row --- */
+/* ── Language Row ───────────────────────────────────────── */
 .ai-lang-row {
     display: flex;
     align-items: center;
@@ -124,7 +139,7 @@
     box-shadow: 0 0 0 2px rgba(0, 117, 180, 0.12);
 }
 
-/* --- Buttons --- */
+/* ── Buttons ─────────────────────────────────────────────── */
 .ai-btn {
     border: none;
     border-radius: 4px;
@@ -140,6 +155,11 @@
     padding: 0;
 }
 
+.ai-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
 .ai-btn-play {
     background: #0075b4;
     color: white;
@@ -149,7 +169,7 @@
     border: 1px solid #0075b4;
 }
 
-.ai-btn-play:hover {
+.ai-btn-play:hover:not(:disabled) {
     background: #005d8f;
     border-color: #005d8f;
 }
@@ -157,16 +177,16 @@
 .ai-btn-play.reading {
     background: #1a7a4c;
     border-color: #1a7a4c;
-    animation: pulse-subtle 2.5s infinite;
+    animation: ai-pulse-subtle 2.5s infinite;
 }
 
 .ai-btn-play.reading:hover {
     background: #155e3a;
 }
 
-@keyframes pulse-subtle {
+@keyframes ai-pulse-subtle {
     0%, 100% { opacity: 1; }
-    50% { opacity: 0.88; }
+    50%       { opacity: 0.88; }
 }
 
 .ai-btn-icon {
@@ -177,24 +197,35 @@
     flex-shrink: 0;
 }
 
-.ai-btn-icon:hover {
+.ai-btn-icon:hover:not(:disabled) {
     background: #e5e7eb;
     border-color: #9ca3af;
     color: #374151;
 }
 
-/* --- Settings Panel --- */
+/* ── Settings Panel ─────────────────────────────────────── */
 .ai-settings-panel {
-    margin-top: 10px;
-    padding-top: 10px;
-    border-top: 1px solid #f0f0f0;
-    display: none;
+    display: flex;
     flex-direction: column;
     gap: 10px;
+    /* Smooth open/close animation using max-height trick */
+    max-height: 0;
+    opacity: 0;
+    overflow: hidden;
+    pointer-events: none;
+    transition: max-height 0.22s ease, opacity 0.18s ease, margin-top 0.18s ease, padding-top 0.18s ease;
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 1px solid transparent;
 }
 
 .ai-settings-panel.open {
-    display: flex;
+    max-height: 200px;
+    opacity: 1;
+    pointer-events: auto;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top-color: #f0f0f0;
 }
 
 .ai-setting-row {
@@ -239,6 +270,16 @@
     transform: scale(1.15);
 }
 
+.ai-slider::-moz-range-thumb {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #0075b4;
+    cursor: pointer;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 1px #0075b4;
+}
+
 .ai-setting-value {
     font-size: 11px;
     color: #6b7280;
@@ -265,11 +306,34 @@
     border-color: #0075b4;
 }
 
-/* --- Paragraph Highlight --- */
+/* ── Paragraph Highlight ────────────────────────────────── */
 .ai-reader-highlight {
-    background: #eff6ff;
-    border-left: 3px solid #0075b4;
+    background: #eff6ff !important;
+    border-left: 3px solid #0075b4 !important;
     padding-left: 8px !important;
     border-radius: 0 3px 3px 0;
     transition: background 0.25s ease;
+    cursor: pointer !important;
+}
+
+/* Hover hint on readable elements while reading is active */
+.ai-reader-highlight:hover {
+    background: #dbeafe !important;
+}
+
+/* ── Google Translate Banner Suppression ────────────────── */
+/* Prevent the GTranslate injected iframe from adding a top banner bar */
+.goog-te-banner-frame {
+    display: none !important;
+}
+
+.skiptranslate > iframe {
+    display: none !important;
+}
+
+body.translated-ltr,
+body.translated-rtl {
+    top: 0 !important;
+    margin-top: 0 !important;
+    padding-top: 0 !important;
 }

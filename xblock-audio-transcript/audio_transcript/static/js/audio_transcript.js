@@ -1,12 +1,51 @@
 function AudioTranscriptXBlock(runtime, element) {
 
-    // ── Nuke ALL googtrans cookies at every domain level ───────────
-    // Google Translate writes its own googtrans cookie when triggered,
-    // so we must clear it at path /, current hostname, and the root domain.
+    // ── Helper: scoped selector (prevents DOM collision with other XBlock instances) ──
+    // All UI references use element.querySelector('[data-ai-id="..."]') rather than
+    // document.getElementById(), so each XBlock instance is fully self-contained.
+    function q(id) { return element.querySelector('[data-ai-id="' + id + '"]'); }
+
+    // ── DOM References ───────────────────────────────────────────────────────────────
+    var notSupportedBanner = q('not-supported');
+    var playBtn            = q('btn-play');
+    var pauseBtn           = q('btn-pause');
+    var stopBtn            = q('btn-stop');
+    var playLabel          = q('play-label');
+    var progressLabel      = q('progress-label');
+    var settingsToggle     = q('settings-toggle');
+    var settingsPanel      = q('settings-panel');
+    var speedSlider        = q('speed');
+    var pitchSlider        = q('pitch');
+    var speedVal           = q('speed-val');
+    var pitchVal           = q('pitch-val');
+    var voiceSelect        = q('voice-select');
+    var langSelect         = q('lang-select');
+
+    // ── TTS Availability Check ───────────────────────────────────────────────────────
+    var synth = window.speechSynthesis;
+    if (!synth) {
+        notSupportedBanner.style.display = 'flex';
+        playBtn.disabled  = true;
+        pauseBtn.disabled = true;
+        stopBtn.disabled  = true;
+        return; // Exit early — nothing to wire up
+    }
+
+    // ── State ─────────────────────────────────────────────────────────────────────────
+    var isPlaying      = false;
+    var isPaused       = false;
+    var readables      = [];
+    var currentIdx     = 0;
+    var lastStoppedIdx = 0;         // remembers stop position for optional resume
+    var currentLang    = 'en';      // tracks active language for TTS
+    var heartbeatTimer = null;      // Chrome 15s TTS cutoff workaround
+
+    // ── Google Translate Cookie Cleanup ───────────────────────────────────────────────
+    // Nuke ALL googtrans cookies at every domain level to prevent stale translations
+    // bleeding from one session to another.
     function clearTranslateCookies() {
-        var past = 'expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/';
-        var host = location.hostname;
-        // e.g. www.myopenedx.com → myopenedx.com
+        var past  = 'expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/';
+        var host  = location.hostname;
         var parts = host.split('.');
         var root  = parts.length > 2 ? parts.slice(-2).join('.') : host;
 
@@ -18,38 +57,55 @@ function AudioTranscriptXBlock(runtime, element) {
     }
     clearTranslateCookies();
 
-    // ── DOM References ──────────────────────────────────────────
-    var playBtn       = document.getElementById('ai-reader-play');
-    var pauseBtn      = document.getElementById('ai-reader-pause');
-    var stopBtn       = document.getElementById('ai-reader-stop');
-    var playLabel     = document.getElementById('ai-play-label');
-    var progressLabel = document.getElementById('ai-progress-label');
-    var settingsToggle= document.getElementById('ai-settings-toggle');
-    var settingsPanel = document.getElementById('ai-settings-panel');
-    var speedSlider   = document.getElementById('ai-speed');
-    var pitchSlider   = document.getElementById('ai-pitch');
-    var speedVal      = document.getElementById('ai-speed-val');
-    var pitchVal      = document.getElementById('ai-pitch-val');
-    var voiceSelect   = document.getElementById('ai-voice-select');
-    var langSelect    = document.getElementById('ai-lang-select');
+    // ── Suppress Google Translate Banner ─────────────────────────────────────────────
+    // GTranslate injects a fixed iframe banner that pushes page content down.
+    // We inject a <style> rule once to permanently suppress it.
+    (function suppressGTranslateBanner() {
+        if (window.location.hostname.indexOf('studio') !== -1) return;
+        if (document.getElementById('ai-reader-gtranslate-suppress')) return;
+        var style = document.createElement('style');
+        style.id  = 'ai-reader-gtranslate-suppress';
+        style.textContent = [
+            '.goog-te-banner-frame { display: none !important; }',
+            '.skiptranslate > iframe { display: none !important; }',
+            'body.translated-ltr, body.translated-rtl {',
+            '  top: 0 !important;',
+            '  margin-top: 0 !important;',
+            '  padding-top: 0 !important;',
+            '}'
+        ].join('\n');
+        document.head.appendChild(style);
+    })();
 
-    // ── State ────────────────────────────────────────────────────
-    var synth       = window.speechSynthesis;
-    var isPlaying   = false;
-    var isPaused    = false;
-    var readables   = [];
-    var currentIdx  = 0;
-    var currentLang = 'en'; // tracks the active language for TTS
+    // ── Settings Persistence ─────────────────────────────────────────────────────────
+    // Restore saved speed/pitch/voice from sessionStorage so settings survive
+    // unit-to-unit navigation within the same tab.
+    (function restoreSettings() {
+        var savedSpeed = sessionStorage.getItem('ai_reader_speed');
+        var savedPitch = sessionStorage.getItem('ai_reader_pitch');
+        var savedVoice = sessionStorage.getItem('ai_reader_voice');
 
-    // ── Smart Text Selector ─────────────────────────────────────
+        if (savedSpeed) {
+            speedSlider.value    = savedSpeed;
+            speedVal.textContent = parseFloat(savedSpeed).toFixed(1) + 'x';
+        }
+        if (savedPitch) {
+            pitchSlider.value    = savedPitch;
+            pitchVal.textContent = parseFloat(savedPitch).toFixed(1);
+        }
+        // Voice is restored after the voice list populates (see populateVoices)
+        if (savedVoice) {
+            voiceSelect.dataset.pendingVoice = savedVoice;
+        }
+    })();
+
+    // ── Smart Text Selector ──────────────────────────────────────────────────────────
     // Scope reading to the Open edX unit content container only.
     // This prevents reading navigation, headers, footers, etc.
     var UNIT_SCOPE        = '.vert-mod, .xblock-student_view-vertical, .unit-content, .course-content';
     var READABLE_SELECTOR = 'h1, h2, h3, h4, p, li, blockquote';
     var SKIP_CLASSES      = [
-        // Widget itself
         'ai-reader-widget',
-        // Open edX navigation elements
         'sequence-nav',
         'sequence-list',
         'nav-item',
@@ -61,7 +117,6 @@ function AudioTranscriptXBlock(runtime, element) {
         'bookmark-button',
         'course-index',
         'courseware-results',
-        // Generic
         'skip-reader',
         'xblock-student_view-audio_transcript'
     ];
@@ -87,7 +142,7 @@ function AudioTranscriptXBlock(runtime, element) {
         });
     }
 
-    // ── Progress ─────────────────────────────────────────────────
+    // ── Progress ──────────────────────────────────────────────────────────────────────
     function updateProgress() {
         if (readables.length === 0) {
             progressLabel.textContent = 'Ready';
@@ -100,12 +155,61 @@ function AudioTranscriptXBlock(runtime, element) {
         progressLabel.textContent = 'Ready';
     }
 
-    // ── Highlight ─────────────────────────────────────────────────
+    // ── Highlight ─────────────────────────────────────────────────────────────────────
+    // Only removes the highlight class. Cursor style is handled separately in
+    // addClickListeners (set) and stopReading (cleared).
     function clearHighlight() {
-        readables.forEach(function(el) { el.classList.remove('ai-reader-highlight'); });
+        readables.forEach(function(el) {
+            el.classList.remove('ai-reader-highlight');
+        });
     }
 
-    // ── TTS Core ─────────────────────────────────────────────────
+    function clearClickCursors() {
+        readables.forEach(function(el) {
+            el.style.cursor = '';
+            el.removeAttribute('title');
+        });
+    }
+
+    function addClickListeners() {
+        readables.forEach(function(el, idx) {
+            el.style.cursor = 'pointer';
+            el.setAttribute('title', 'Click to jump here');
+            // Use a named data attribute to avoid duplicate listeners
+            if (!el.dataset.aiClickBound) {
+                el.dataset.aiClickBound = '1';
+                el.addEventListener('click', function() {
+                    if (!isPlaying && !isPaused) return; // only active while reading
+                    synth.cancel();
+                    clearHeartbeat();
+                    currentIdx = idx;
+                    readNext();
+                });
+            }
+        });
+    }
+
+    // ── Chrome 15-second TTS Cutoff Workaround ────────────────────────────────────────
+    // Chrome has a known bug where speechSynthesis stops speaking mid-utterance after ~15s.
+    // Workaround: call pause() + resume() every 10 seconds to keep the engine alive.
+    function startHeartbeat() {
+        clearHeartbeat();
+        heartbeatTimer = setInterval(function() {
+            if (synth.speaking && !isPaused) {
+                synth.pause();
+                synth.resume();
+            }
+        }, 10000);
+    }
+
+    function clearHeartbeat() {
+        if (heartbeatTimer) {
+            clearInterval(heartbeatTimer);
+            heartbeatTimer = null;
+        }
+    }
+
+    // ── TTS Core ──────────────────────────────────────────────────────────────────────
     function readNext() {
         if (currentIdx >= readables.length) {
             stopReading();
@@ -126,17 +230,13 @@ function AudioTranscriptXBlock(runtime, element) {
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         updateProgress();
 
-        var utterance  = new SpeechSynthesisUtterance(text);
-        utterance.rate = parseFloat(speedSlider.value);
-        utterance.pitch= parseFloat(pitchSlider.value);
-
-        // Use the tracked language (set by user's dropdown selection).
-        // This is reliable for non-Latin scripts (Chinese, Japanese, Russian, etc.)
-        // because document.documentElement.lang is NOT reliably updated by Google Translate.
-        utterance.lang = currentLang;
+        var utterance   = new SpeechSynthesisUtterance(text);
+        utterance.rate  = parseFloat(speedSlider.value);
+        utterance.pitch = parseFloat(pitchSlider.value);
+        utterance.lang  = currentLang;
 
         // Use manually selected voice if set (overrides auto-lang)
-        var voices = synth.getVoices();
+        var voices       = synth.getVoices();
         var selectedVoice = voiceSelect.value;
         if (selectedVoice) {
             var match = voices.find(function(v) { return v.name === selectedVoice; });
@@ -156,27 +256,43 @@ function AudioTranscriptXBlock(runtime, element) {
             }
         };
 
+        utterance.onerror = function(e) {
+            // Ignore 'interrupted' errors (caused by our own synth.cancel calls)
+            if (e.error === 'interrupted' || e.error === 'canceled') return;
+            clearHeartbeat();
+            isPlaying = false;
+            isPaused  = false;
+            clearHighlight();
+            clearProgress();
+            playBtn.classList.remove('reading');
+            playLabel.textContent = 'Read Aloud';
+        };
+
         synth.speak(utterance);
+        startHeartbeat();
     }
 
     function stopReading() {
+        clearHeartbeat();
         synth.cancel();
         clearHighlight();
-        isPlaying  = false;
-        isPaused   = false;
-        currentIdx = 0;
+        clearClickCursors();
+        lastStoppedIdx = currentIdx; // remember position for resume
+        isPlaying      = false;
+        isPaused       = false;
+        currentIdx     = 0;
         playBtn.classList.remove('reading');
         playLabel.textContent = 'Read Aloud';
         clearProgress();
     }
 
-    // ── Button Handlers ──────────────────────────────────────────
+    // ── Button Handlers ───────────────────────────────────────────────────────────────
     playBtn.addEventListener('click', function() {
-        if (!synth) { alert('Text-to-Speech is not supported in this browser.'); return; }
-
         if (isPlaying && isPaused) {
+            // Resume paused reading
             synth.resume();
             isPaused = false;
+            startHeartbeat();
             playBtn.classList.add('reading');
             playLabel.textContent = 'Reading...';
         } else if (!isPlaying) {
@@ -185,6 +301,7 @@ function AudioTranscriptXBlock(runtime, element) {
                 alert('No readable text found on this page.');
                 return;
             }
+            addClickListeners();
             isPlaying  = true;
             isPaused   = false;
             currentIdx = 0;
@@ -197,6 +314,7 @@ function AudioTranscriptXBlock(runtime, element) {
     pauseBtn.addEventListener('click', function() {
         if (isPlaying && !isPaused) {
             synth.pause();
+            clearHeartbeat();
             isPaused = true;
             playBtn.classList.remove('reading');
             playLabel.textContent = 'Resume';
@@ -207,23 +325,61 @@ function AudioTranscriptXBlock(runtime, element) {
         stopReading();
     });
 
-    // ── Settings Toggle ──────────────────────────────────────────
-    settingsToggle.addEventListener('click', function() {
-        settingsToggle.classList.toggle('active');
-        settingsPanel.classList.toggle('open');
+    // ── Keyboard Shortcuts ────────────────────────────────────────────────────────────
+    // Space = play/pause (when widget is focused or reading), Escape = stop
+    document.addEventListener('keydown', function(e) {
+        // Only activate shortcuts if a form element doesn't have focus
+        var active = document.activeElement;
+        var isFormField = active && ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].indexOf(active.tagName) > -1;
+        if (isFormField) return;
+
+        if (e.key === ' ' || e.code === 'Space') {
+            if (isPlaying && !isPaused) {
+                e.preventDefault();
+                pauseBtn.click();
+            } else if (isPlaying && isPaused) {
+                e.preventDefault();
+                playBtn.click();
+            } else if (!isPlaying) {
+                // Only trigger if reading has been started at least once
+                // (avoids hijacking Space on unrelated pages)
+                if (readables.length > 0) {
+                    e.preventDefault();
+                    playBtn.click();
+                }
+            }
+        }
+
+        if (e.key === 'Escape') {
+            if (isPlaying || isPaused) {
+                e.preventDefault();
+                stopReading();
+            }
+        }
     });
 
-    // ── Slider Live Update ───────────────────────────────────────
+    // ── Settings Toggle ───────────────────────────────────────────────────────────────
+    settingsToggle.addEventListener('click', function() {
+        var isExpanded = settingsToggle.getAttribute('aria-expanded') === 'true';
+        settingsToggle.classList.toggle('active');
+        settingsPanel.classList.toggle('open');
+        settingsToggle.setAttribute('aria-expanded', isExpanded ? 'false' : 'true');
+    });
+
+    // ── Slider Live Update + Persistence ─────────────────────────────────────────────
     speedSlider.addEventListener('input', function() {
         speedVal.textContent = parseFloat(this.value).toFixed(1) + 'x';
+        sessionStorage.setItem('ai_reader_speed', this.value);
     });
     pitchSlider.addEventListener('input', function() {
         pitchVal.textContent = parseFloat(this.value).toFixed(1);
+        sessionStorage.setItem('ai_reader_pitch', this.value);
     });
 
-    // ── Populate Voice List ──────────────────────────────────────
+    // ── Populate Voice List ───────────────────────────────────────────────────────────
     function populateVoices() {
         var voices = synth.getVoices();
+        if (voices.length === 0) return; // wait for next voiceschanged event
         voiceSelect.innerHTML = '<option value="">Default</option>';
         voices.forEach(function(v) {
             var opt = document.createElement('option');
@@ -231,39 +387,59 @@ function AudioTranscriptXBlock(runtime, element) {
             opt.textContent = v.name + ' (' + v.lang + ')';
             voiceSelect.appendChild(opt);
         });
+        // Restore pending saved voice selection
+        var pending = voiceSelect.dataset.pendingVoice;
+        if (pending) {
+            voiceSelect.value = pending;
+            delete voiceSelect.dataset.pendingVoice;
+        }
     }
     populateVoices();
     if (synth.onvoiceschanged !== undefined) {
         synth.onvoiceschanged = populateVoices;
     }
 
-    // ── Language Picker → Google Translate ──────────────────────
+    voiceSelect.addEventListener('change', function() {
+        sessionStorage.setItem('ai_reader_voice', this.value);
+    });
+
+    // ── Language Picker → Google Translate ───────────────────────────────────────────
     // We drive Google Translate by manipulating its hidden combo box.
     // sessionStorage persists the choice across units in the same tab,
     // but resets when the tab is closed. No cookies, no global bleed.
+    //
+    // FIX: Uses exponential back-off retry (up to 10 attempts, ~3s total)
+    // instead of a hard-coded 1.5s delay, making it reliable even on slow connections.
 
     function applyLanguage(langCode) {
         if (!langCode || langCode === 'en') return;
         var attempts = 0;
-        var interval = setInterval(function() {
+        var delay    = 200;
+
+        function tryApply() {
             var combo = document.querySelector('.goog-te-combo');
             if (combo) {
                 combo.value = langCode;
                 combo.dispatchEvent(new Event('change'));
-                clearInterval(interval);
-            } else if (++attempts > 30) {
-                clearInterval(interval);
+            } else if (attempts < 10) {
+                attempts++;
+                delay = Math.min(delay * 1.5, 1000); // exponential back-off, max 1s
+                setTimeout(tryApply, delay);
             }
-        }, 200);
+            // If all 10 attempts fail, silently give up (GTranslate script may be blocked)
+        }
+        tryApply();
     }
 
     // Restore language from previous unit navigation in this tab
     (function() {
         var saved = sessionStorage.getItem('ai_reader_lang');
         if (saved && saved !== 'en') {
-            currentLang = saved;         // set TTS language immediately
-            langSelect.value = saved;
-            setTimeout(function() { applyLanguage(saved); }, 1500);
+            currentLang        = saved;
+            langSelect.value   = saved;
+            // Start applying after a short initial wait for the GTranslate script to load,
+            // then the exponential back-off in applyLanguage handles any remaining delay.
+            setTimeout(function() { applyLanguage(saved); }, 800);
         }
     })();
 
@@ -282,12 +458,14 @@ function AudioTranscriptXBlock(runtime, element) {
             return;
         }
 
-        // Save to sessionStorage so next unit auto-applies this language
-        currentLang = langCode;          // update TTS language immediately
+        currentLang = langCode;
         sessionStorage.setItem('ai_reader_lang', langCode);
         applyLanguage(langCode);
     });
 
-    // ── Cleanup ──────────────────────────────────────────────────
-    window.addEventListener('beforeunload', function() { synth.cancel(); });
+    // ── Cleanup ───────────────────────────────────────────────────────────────────────
+    window.addEventListener('beforeunload', function() {
+        clearHeartbeat();
+        synth.cancel();
+    });
 }

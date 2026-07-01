@@ -1,73 +1,134 @@
-# Audio Transcript XBlock
+# AI Audiobook Reader XBlock
 
-This is a custom Open edX XBlock that provides an interactive, audiobook-style player for course content. It is powered by [Able Player](https://github.com/ableplayer/ableplayer) and natively supports interactive transcripts (highlighting text as audio plays) and multi-language track switching without relying on external, on-the-fly translation APIs.
-
-## Features
-
-* **Interactive Transcripts:** Text highlights as the audio plays. Students can click on any sentence in the transcript to jump the audio exactly to that timestamp.
-* **Language Selector:** Supports multiple `.vtt` caption tracks. When a student switches the language, the transcript automatically updates.
-* **Accessible:** Built on Able Player, ensuring full screen-reader compatibility and keyboard navigation.
+A custom Open edX XBlock that turns any text-based course unit into an interactive audiobook. It reads unit content aloud using the browser's built-in Text-to-Speech engine, highlights paragraphs as they are read, and provides on-the-fly page translation for international learners — with no audio files, no uploads, and no configuration required from the instructor.
 
 ---
 
-## 🚀 Installation for Tutor
+## ✨ Features
 
-If you are running a local Open edX Tutor development environment, you can install this XBlock directly into your LMS and CMS containers.
-
-1. Copy this repository into your containers:
-   ```bash
-   docker cp xblock-audio-transcript tutor_dev-lms-1:/openedx/xblock-audio-transcript
-   docker cp xblock-audio-transcript tutor_dev-cms-1:/openedx/xblock-audio-transcript
-   ```
-
-2. Fix permissions:
-   ```bash
-   docker exec -u root tutor_dev-lms-1 chown -R 1000:1000 /openedx/xblock-audio-transcript
-   docker exec -u root tutor_dev-cms-1 chown -R 1000:1000 /openedx/xblock-audio-transcript
-   ```
-
-3. Install the XBlock:
-   ```bash
-   docker exec tutor_dev-lms-1 bash -c "source /openedx/venv/bin/activate && pip install -e /openedx/xblock-audio-transcript"
-   docker exec tutor_dev-cms-1 bash -c "source /openedx/venv/bin/activate && pip install -e /openedx/xblock-audio-transcript"
-   ```
-
-4. Restart your containers for the plugins to take effect:
-   ```bash
-   docker restart tutor_dev-lms-1 tutor_dev-cms-1
-   ```
+| Feature | Description |
+|---|---|
+| 🔊 **Read Aloud** | Reads all unit paragraphs and headings aloud automatically |
+| ✏️ **Paragraph Highlighting** | Highlights and scrolls to the currently spoken paragraph |
+| 🌐 **Page Translation** | Translates the entire unit page via Google Translate (25 languages) |
+| 💾 **Persistence** | Language, speed, pitch, and voice are remembered across units in the same session |
+| ⚙️ **Voice Controls** | Adjustable reading speed, pitch, and voice selection — hidden by default |
+| 🧠 **Smart Scoping** | Only reads course unit content — skips navigation, headers, and footers |
+| 🖱️ **Click-to-Jump** | Click any paragraph while reading to jump the reader to that position |
+| ⌨️ **Keyboard Shortcuts** | `Space` to play/pause, `Escape` to stop — standard media player UX |
+| ♿ **Accessibility** | Full ARIA labels, roles, and `aria-live` regions for screen reader compatibility |
+| 🎨 **Native UI** | Styled to match Open edX's own design language — does not look out of place |
 
 ---
 
-## ⚙️ Enabling the XBlock in Studio
+## 🏗️ Architecture
 
-Before you can add the widget to a course, you must explicitly enable it in the course's Advanced Settings.
+This XBlock requires **no audio files, no VTT files, and no instructor configuration.**
 
-1. Log into Studio and open your course.
-2. In the top navigation bar, click **Settings** > **Advanced Settings**.
-3. Scroll down to the **Advanced Module List** field.
-4. Add `"audio_transcript"` to the list. For example, if it's currently empty, it should look like this:
+- **Frontend (Student View):** A JavaScript engine hooks into the browser's native `window.speechSynthesis` API, finds readable elements within the course unit container, and reads them sequentially with paragraph-level highlighting. A 10-second heartbeat timer (`pause/resume`) works around Chrome's known 15-second TTS cutoff bug.
+- **Translation:** The Google Translate widget is injected into the page and driven programmatically via the language picker. Language, speed, pitch, and voice selection are stored in `sessionStorage` (not cookies) so they persist across unit navigation within the same tab without affecting Studio or other pages.
+- **Backend (Python):** A standard Open edX XBlock. The Python class requires no fields or instructor configuration. The `student_view` loads the HTML, CSS, and JS fragments and serves them.
+- **Multi-Instance Safe:** All DOM queries are scoped to each XBlock's own element subtree using `data-ai-id` attributes instead of global `id` attributes, so multiple instances on the same page work independently.
+
+### Known Limitation & Roadmap
+
+The `window.speechSynthesis` API relies on voice packs installed on the user's device. For common Western languages (English, Spanish, French, German, Portuguese, Italian) this works well. For non-Latin scripts (Chinese, Japanese, Russian, Arabic), the user's OS must have the relevant language pack installed.
+
+**Planned upgrade:** Replace `window.speechSynthesis` with a self-hosted [Piper TTS](https://github.com/rhasspy/piper) Docker service. Piper produces natural-sounding neural voices for 20+ languages, runs as a container alongside Tutor, and uses server-side caching so that frequently read content is served instantly — making it viable for thousands of simultaneous users at zero API cost.
+
+---
+
+## 🚀 Installation (Tutor / Docker)
+
+Run these commands from the directory **containing** the `xblock-audio-transcript` folder (i.e., your workspace root).
+
+### 1. Copy the XBlock into the containers
+
+```bash
+docker exec tutor_dev-lms-1 rm -rf /openedx/xblock-audio-transcript
+docker exec tutor_dev-cms-1 rm -rf /openedx/xblock-audio-transcript
+docker cp xblock-audio-transcript tutor_dev-lms-1:/openedx/xblock-audio-transcript
+docker cp xblock-audio-transcript tutor_dev-cms-1:/openedx/xblock-audio-transcript
+```
+
+### 2. Install the XBlock in editable mode
+
+> ⚠️ This step is required every time you deploy. Skipping it causes the XBlock to disappear from Studio's Advanced component list.
+
+```bash
+docker exec tutor_dev-lms-1 pip install -e /openedx/xblock-audio-transcript
+docker exec tutor_dev-cms-1 pip install -e /openedx/xblock-audio-transcript
+```
+
+### 3. Restart the containers
+
+```bash
+docker restart tutor_dev-lms-1 tutor_dev-cms-1
+```
+
+---
+
+## ⚙️ Enabling the XBlock in a Course
+
+This is a **one-time, per-course** setting.
+
+1. Log into **Studio** and open your course.
+2. Go to **Settings → Advanced Settings**.
+3. Find the **Advanced Module List** field and add `"audio_transcript"`:
    ```json
-   [
-       "audio_transcript"
-   ]
+   ["audio_transcript"]
    ```
-5. Click the "Save Changes" button that appears at the bottom of the screen.
+4. Click **Save Changes**.
+
+The green **Advanced** button will now appear in the "Add New Component" toolbar in any Unit editor.
 
 ---
 
-## 🛠️ Usage Instructions
+## ➕ Adding the XBlock to a Unit
 
-Once enabled, you can add the player to any unit.
-
-1. In Studio, go to **Content** > **Outline** and click into the Unit where you want the player.
-2. Under "Add New Component", click **Advanced**.
+1. In Studio, open a **Unit**.
+2. Click **Advanced** in the "Add New Component" toolbar.
 3. Select **Audio Transcript**.
-4. Click **Edit** on the newly created block.
-5. In the settings modal, paste the URLs to your media files:
-   * **Audio File URL:** The direct URL to your `.mp3` file.
-   * **English Transcript URL:** The direct URL to your English `.vtt` file.
-   * **Spanish Transcript URL:** The direct URL to your Spanish `.vtt` file.
-6. Click **Save**. 
+4. Click **Publish**.
 
-> **Note on Media Hosting:** In Open edX, you can upload your `.mp3` and `.vtt` files directly to the course via **Content** > **Files & Uploads**. Once uploaded, click the "Studio" or "Web" link to get the direct URL to paste into the XBlock settings.
+The AI Audiobook Reader widget will appear at the bottom of the unit on the student-facing LMS page.
+
+---
+
+## 🔄 Deploying Updates
+
+After making any changes to the XBlock source files:
+
+```bash
+docker exec tutor_dev-lms-1 rm -rf /openedx/xblock-audio-transcript
+docker exec tutor_dev-cms-1 rm -rf /openedx/xblock-audio-transcript
+docker cp xblock-audio-transcript tutor_dev-lms-1:/openedx/xblock-audio-transcript
+docker cp xblock-audio-transcript tutor_dev-cms-1:/openedx/xblock-audio-transcript
+docker exec tutor_dev-lms-1 pip install -e /openedx/xblock-audio-transcript
+docker exec tutor_dev-cms-1 pip install -e /openedx/xblock-audio-transcript
+docker restart tutor_dev-lms-1 tutor_dev-cms-1
+```
+
+Then in Studio: **Edit the block → Save → Publish**, and hard-refresh the LMS page (`Ctrl+Shift+R`) to bust the cache.
+
+---
+
+## 📁 Project Structure
+
+```
+xblock-audio-transcript/
+├── audio_transcript/
+│   ├── audio_transcript.py          # XBlock Python class
+│   └── static/
+│       ├── html/
+│       │   ├── audio_transcript.html  # Student view template
+│       │   └── studio_edit.html       # Studio editor template
+│       ├── css/
+│       │   └── audio_transcript.css   # Widget styles (native Open edX theme)
+│       └── js/
+│           ├── audio_transcript.js    # TTS engine, translation, controls
+│           └── studio_edit.js         # Studio editor JS
+├── deploy.ps1                         # Windows deploy helper script
+├── setup.py
+└── README.md
+```
