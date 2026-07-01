@@ -5,13 +5,13 @@ from xblock.fields import Integer, Scope, String
 
 class AudioTranscriptXBlock(XBlock):
     """
-    XBlock providing an AI Audiobook-style page reader.
+    XBlock providing an AI Language & Audio Assistant.
     """
 
     display_name = String(
         display_name="Display Name",
         help="Display name for this module",
-        default="AI Audiobook Reader",
+        default="Language & Audio Assistant",
         scope=Scope.settings,
     )
 

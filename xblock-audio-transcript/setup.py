@@ -22,7 +22,7 @@ def package_data(pkg, roots):
 setup(
     name='xblock-audio-transcript',
     version='0.1',
-    description='AI Audiobook Reader XBlock — reads course unit content aloud using browser TTS, with paragraph highlighting and page translation support.',
+    description='Language & Audio Assistant XBlock — translates pages and reads content aloud using browser TTS, with word/paragraph highlighting.',
     license='AGPL v3',
     packages=[
         'audio_transcript',

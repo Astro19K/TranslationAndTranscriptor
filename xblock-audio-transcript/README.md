@@ -1,27 +1,27 @@
-# AI Audiobook Reader XBlock
+# Language & Audio Assistant XBlock
 
-A custom Open edX XBlock that turns any text-based course unit into an interactive audiobook. It reads unit content aloud using the browser's built-in Text-to-Speech engine, highlights paragraphs as they are read, and provides on-the-fly page translation for international learners — with no audio files, no uploads, and no configuration required from the instructor.
+A custom Open edX XBlock that turns any text-based course unit into an interactive multilingual read-aloud page. It reads unit content aloud using the browser's built-in Text-to-Speech engine, highlights paragraphs as they are read, and provides on-the-fly page translation for international learners — with no audio files, no uploads, and no configuration required from the instructor.
 
 ---
 
-## ✨ Features
+## Features
 
 | Feature | Description |
 |---|---|
-| 🔊 **Read Aloud** | Reads all unit paragraphs and headings aloud automatically |
-| ✏️ **Paragraph Highlighting** | Highlights and scrolls to the currently spoken paragraph |
-| 🌐 **Page Translation** | Translates the entire unit page via Google Translate (25 languages) |
-| 💾 **Persistence** | Language, speed, pitch, and voice are remembered across units in the same session |
-| ⚙️ **Voice Controls** | Adjustable reading speed, pitch, and voice selection — hidden by default |
-| 🧠 **Smart Scoping** | Only reads course unit content — skips navigation, headers, and footers |
-| 🖱️ **Click-to-Jump** | Click any paragraph while reading to jump the reader to that position |
-| ⌨️ **Keyboard Shortcuts** | `Space` to play/pause, `Escape` to stop — standard media player UX |
-| ♿ **Accessibility** | Full ARIA labels, roles, and `aria-live` regions for screen reader compatibility |
-| 🎨 **Native UI** | Styled to match Open edX's own design language — does not look out of place |
+| **Read Aloud** | Reads all unit paragraphs and headings aloud automatically |
+| **Paragraph Highlighting** | Highlights and scrolls to the currently spoken paragraph |
+| **Page Translation** | Translates the entire unit page via Google Translate (25 languages) |
+| **Persistence** | Language, speed, pitch, and voice are remembered across units in the same session |
+| **Voice Controls** | Adjustable reading speed, pitch, and voice selection — hidden by default |
+| **Smart Scoping** | Only reads course unit content — skips navigation, headers, and footers |
+| **Click-to-Jump** | Click any paragraph while reading to jump the reader to that position |
+| **Keyboard Shortcuts** | Space to play/pause, Escape to stop — standard media player UX |
+| **Accessibility** | Full ARIA labels, roles, and aria-live regions for screen reader compatibility |
+| **Native UI** | Styled to match Open edX's own design language — does not look out of place |
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 This XBlock requires **no audio files, no VTT files, and no instructor configuration.**
 
@@ -38,7 +38,7 @@ The `window.speechSynthesis` API relies on voice packs installed on the user's d
 
 ---
 
-## 🚀 Installation (Tutor / Docker)
+## Installation (Tutor / Docker)
 
 Run these commands from the directory **containing** the `xblock-audio-transcript` folder (i.e., your workspace root).
 
@@ -53,7 +53,7 @@ docker cp xblock-audio-transcript tutor_dev-cms-1:/openedx/xblock-audio-transcri
 
 ### 2. Install the XBlock in editable mode
 
-> ⚠️ This step is required every time you deploy. Skipping it causes the XBlock to disappear from Studio's Advanced component list.
+> **Note:** This step is required every time you deploy. Skipping it causes the XBlock to disappear from Studio's Advanced component list.
 
 ```bash
 docker exec tutor_dev-lms-1 pip install -e /openedx/xblock-audio-transcript
@@ -68,7 +68,7 @@ docker restart tutor_dev-lms-1 tutor_dev-cms-1
 
 ---
 
-## ⚙️ Enabling the XBlock in a Course
+## Enabling the XBlock in a Course
 
 This is a **one-time, per-course** setting.
 
@@ -84,18 +84,18 @@ The green **Advanced** button will now appear in the "Add New Component" toolbar
 
 ---
 
-## ➕ Adding the XBlock to a Unit
+## Adding the XBlock to a Unit
 
 1. In Studio, open a **Unit**.
 2. Click **Advanced** in the "Add New Component" toolbar.
 3. Select **Audio Transcript**.
 4. Click **Publish**.
 
-The AI Audiobook Reader widget will appear at the bottom of the unit on the student-facing LMS page.
+The Language & Audio Assistant widget will appear at the bottom of the unit on the student-facing LMS page.
 
 ---
 
-## 🔄 Deploying Updates
+## Deploying Updates
 
 After making any changes to the XBlock source files:
 
@@ -113,7 +113,7 @@ Then in Studio: **Edit the block → Save → Publish**, and hard-refresh the LM
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 xblock-audio-transcript/
