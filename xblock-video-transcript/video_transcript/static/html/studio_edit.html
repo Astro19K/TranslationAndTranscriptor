@@ -1,0 +1,25 @@
+<div class="vt-studio-edit">
+    <h3>Video with Transcript Settings</h3>
+
+    <div class="vt-field">
+        <label for="vt-display-name">Display Name</label>
+        <input type="text" id="vt-display-name" value="${display_name}" placeholder="Video with Transcript" />
+    </div>
+
+    <div class="vt-field">
+        <label for="vt-video-url">Video URL</label>
+        <input type="url" id="vt-video-url" value="${video_url}"
+               placeholder="https://www.youtube.com/watch?v=... or https://example.com/video.mp4" />
+        <p class="vt-field-hint">
+            Supports YouTube links and direct MP4 URLs.<br>
+            The transcript is auto-generated on first student view via Whisper AI.
+        </p>
+    </div>
+
+    <div class="vt-studio-actions">
+        <button class="save-button action-primary" id="vt-save-btn">Save</button>
+        <button class="cancel-button action-secondary" id="vt-cancel-btn">Cancel</button>
+    </div>
+
+    <div class="vt-studio-status" id="vt-studio-status"></div>
+</div>
